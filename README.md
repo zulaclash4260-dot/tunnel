@@ -1,63 +1,41 @@
-# نصب و مدیریت ZLMK Tunnel
+# ZLMK Tunnel
 
-این پروژه از هستهٔ Go داخل `zlmk-tunnel.zip` استفاده می‌کند. نصب‌کننده یک سرویس روی هر سرور ایجاد می‌کند. ترافیک از پورت‌های ایران به سرویس مقصد روی سرور خارج می‌رود. جهت اتصال بین سرورها قابل انتخاب است.
+## Quick setup
 
-## نصب روی هر دو سرور
-
-برای Ubuntu 22.04 به بعد یا Debian 12 به بعد با systemd، ابتدا روی سرور اول و سپس روی سرور دوم اجرا کنید.
+Run once as root on the Iran server. Both machines need Linux amd64 or arm64, systemd (Ubuntu 22.04+ or Debian 12+), and direct IPv4 connectivity. Quick setup installs a persistent service on **both** machines. Use only servers you administer.
 
 ```bash
-curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/4c3f9c178a9eff8f1bdb92cb98ab296779842bfb/zlmk.sh | sudo bash
+curl -fL https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/8556ccf718ca6303c8b317fd55692ec800e49552/zlmk.sh -o /root/zlmk.sh && bash /root/zlmk.sh
 ```
 
-روی سرور با کاربر root می‌توانید به جای `sudo bash` از `bash` استفاده کنید. دستور به ترمینال تعاملی نیاز دارد. به Git نیازی نیست. فایل `zlmk.sh` برنامهٔ آماده برای Linux amd64 و arm64 را همراه دارد و قبل از استخراج، صحت آن را با SHA-256 بررسی می‌کند. این بررسی برای تشخیص خرابی دانلود است. اسکریپت با دسترسی ریشه اجرا می‌شود، پس فقط نسخهٔ مورد اعتماد را اجرا کنید. در Debian و Ubuntu وابستگی‌های نصب‌نشده با apt دریافت می‌شوند.
+1. Choose **1) Iran**.
+2. Enter the **foreign server's IPv4 address**. Installation starts immediately.
 
-برای تست محلی بدون نصب و بدون دسترسی root با Python 3، curl، tar و OpenSSL اجرا کنید.
+SSH may ask for the peer host key confirmation or root password. Verify the fingerprint before accepting. A configured root SSH key avoids password entry. The installer uses port 22, transfers the bundled application and pairing data over SSH, and reads the connecting address from SSH_CONNECTION. It never copies your SSH key. The foreign server connects back to Iran on TCP 8445. If starting on the foreign machine instead, choose **2) Foreign** and enter Iran's IP. In that case Iran connects to the foreign machine on TCP 8445.
 
-```bash
-curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/4c3f9c178a9eff8f1bdb92cb98ab296779842bfb/zlmk.sh | bash -s -- selftest
-```
-
-نیازی به نصب یا دانلود Go روی سرور نیست. اگر Python 3، OpenSSL، tar و gzip نصب باشند، پس از انتقال فایل به سرور، نصب آفلاین با `sudo bash zlmk.sh` و تست با `bash zlmk.sh selftest` انجام می‌شود. در صورت وجود نصب قبلی، اجرای دوبارهٔ اسکریپت منوی مدیریت را باز می‌کند.
-
-### حالت پیش‌فرض reverse
-
-۱. روی **ایران** گزینهٔ 1 را بزنید. برای جهت، نوع اتصال و پورت تونل با Enter پیش‌فرض‌های `reverse`، `tlsnomux` و `8445` را بپذیرید. پورت‌های ورودی و مقصد را وارد کنید. پورت وضعیت محلی را در صورت آزاد بودن روی 9090 بگذارید و با y نصب را تأیید کنید.
-
-۲. کد اتصال محرمانهٔ نمایش‌داده‌شده را کپی کنید. کد شامل توکن مشترک، اثر انگشت گواهی سرور اول و تنظیمات پورت است. فقط از مسیر امن منتقلش کنید. برای نمایش دوباره از `sudo zlmk code` استفاده کنید.
-
-۳. روی **خارج** گزینهٔ 2 را بزنید، کد را وارد کنید (هنگام تایپ دیده نمی‌شود) و IPv4 قابل دسترس سرور ایران را بدهید. اگر سرویس مقصد روی همین سرور اجرا می‌شود آدرس `127.0.0.1` را بپذیرید. پورت وضعیت و تأیید نصب را وارد کنید.
-
-در حالت `direct` ابتدا روی خارج گزینهٔ 1 و جهت direct را انتخاب کنید. سپس روی ایران گزینهٔ 2 و IP خارج را بدهید. در هر دو حالت تعریف پورت‌ها روی سرور اول انجام می‌شود. نصب‌کننده دو نوع اتصال `tlsnomux` و `wssnomux` را ارائه می‌دهد. هر دو سمت را از همین نسخه نصب کنید.
-
-| ورودی | کاربرد |
+| Setting | Default |
 |---|---|
-| `40001=10401/both` | TCP و UDP ورودی 40001 ایران به 10401 خارج |
-| `8080=80` | TCP ورودی 8080 ایران به 80 خارج |
-| `5300/udp` | UDP روی 5300 در هر دو طرف |
+| Iran relay on all interfaces | 30666 TCP and UDP |
+| Foreign service | 127.0.0.1:36056 TCP and UDP |
+| Tunnel | TLS, TCP 8445 on the first machine |
+| Local status API | First available loopback port between 9090 and 9189 |
 
-چند مورد را با ویرگول انگلیسی جدا کنید. پورت تونل و وضعیت را جدا از پورت‌های سرویس انتخاب کنید. سرور اول باید روی پورت TCP تونل از IP سرور دوم در دسترس باشد. پورت‌های ورودی ایران روی همهٔ رابط‌ها گوش می‌دهند. دسترسی را در فایروال به کاربران مجاز محدود کنید. سرویس‌های مدیریتی و داخلی بدون احراز هویت را در معرض اینترنت قرار ندهید. اسکریپت فایروال یا sysctl را تغییر نمی‌دهد.
+Restrict the Iran relay to authorized clients and TCP 8445 to the peer in your firewall. The installer does not change firewall rules. The target application must already listen on the foreign server. The automatic round trip checks the tunnel independently of that application.
 
-## تست و مدیریت
+## Optional settings
 
-```bash
-sudo zlmk test
-sudo zlmk status
-sudo zlmk logs
-```
-
-روی ایران، تست یک پیام تصادفی ۳۲ بایتی را از تونل می‌فرستد، پاسخ خارج را مقایسه می‌کند و زمان رفت‌وبرگشت را نمایش می‌دهد. خطا کد خروج غیرصفر دارد. روی خارج فقط سلامت محلی و آمار نمایش داده می‌شود. برای بررسی خود سرویس مقصد، از یک کلاینت مجاز به پورت ورودی ایران وصل شوید. مثلاً اگر مقصد HTTP و نگاشت `8080=80` است، روی ایران `curl --max-time 10 http://127.0.0.1:8080/` را اجرا کنید. در صورت خطا لاگ دو سمت، کد اتصال، فایروال و فعال بودن سرویس مقصد را بررسی کنید.
-
-دستورهای `sudo zlmk stop`، `sudo zlmk start` و `sudo zlmk restart` سرویس را کنترل می‌کنند. تنظیمات خصوصی در `/etc/zlmk-tunnel` هستند و با systemd به سرویس تحویل داده می‌شوند. برای تعویض کد یا پورت‌ها، روی دو سمت با `sudo zlmk remove` و تأیید remove نصب قبلی را حذف کنید و دوباره نصب کنید. این کار ارتباط را قطع و تنظیمات و کلیدها را حذف می‌کند.
-
-### تست مستقل پیش از نصب
-
-از پوشهٔ پروژه بدون نیاز به دسترسی root اجرا کنید.
+Override ports before a fresh install if needed.
 
 ```bash
-bash install.sh selftest
+ZLMK_SSH_PORT=22 ZLMK_CARRIER=8445 ZLMK_PORTS='30666=36056/both' bash /root/zlmk.sh
 ```
 
-تست دو پردازش محلی موقت را اجرا می‌کند و عبور واقعی TCP و UDP و پاسخ تست تونل را در هر دو جهت بررسی می‌کند. این تست به تنظیمات نصب‌شده دست نمی‌زند. فایل‌های پوشهٔ configs نمونه‌های خام هسته هستند. برای نصب از منوی بالا استفاده کنید تا کلیدها و محدودیت پورت مقصد ساخته شوند.
+Mappings use Iran port=foreign port with /tcp, /udp or /both. Separate multiple mappings with commas. For independent installation without SSH, choose **3) Manual** on both machines. Set up the listener first, then transfer the private pairing code to the connecting machine. Keep pairing codes and /etc/zlmk-tunnel private.
 
-برای ساخت مجدد بسته از سورس پوشهٔ جاری، با Go 1.23 یا بالاتر فرمان `python3 build-installer.py` را اجرا کنید.
+## Management
+
+Run `zlmk` as root. Available commands are `test`, `status`, `logs`, `restart`, `stop`, `start`, `code` and `remove`. Run `zlmk test` on Iran for a tunnel round trip. Management and removal affect only the current host. Existing installs are never overwritten. If SSH fails, check both machines for partial installation before retrying.
+
+## Verification and builds
+
+Run `bash zlmk.sh selftest` without root for five local TCP and UDP checks. On Linux amd64, `python3 test_setup.py` tests both quick setup paths with simulated SSH and systemd and real local tunnel processes. Rebuild the portable installer with `python3 build-installer.py` using Go 1.23+ and Python 3. No Go installation is needed on either server.

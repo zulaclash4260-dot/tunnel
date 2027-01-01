@@ -15,15 +15,17 @@ import subprocess
 import sys
 import time
 import socket
+import pwd
+import grp
 import tarfile
 import tempfile
 
 DEFAULT_PORTS = "30666=36056/both"
 
-ROOT = Path('/etc/zlmk-tunnel')
-BIN = Path('/usr/local/bin/zlmk-tunnel')
-CLI = BIN.with_name('zlmk')
-UNIT = Path('/etc/systemd/system/zlmk-tunnel.service')
+ROOT = Path('/etc/zlmk-link')
+BIN = Path('/usr/local/bin/zlmk-link-core')
+CLI = BIN.with_name('zlmk-link')
+UNIT = Path('/etc/systemd/system/zlmk-link.service')
 NAME = UNIT.name
 SRC = Path(__file__).resolve().parent
 
@@ -167,7 +169,7 @@ def automatic(pair, peer=None):
             continue
     else:
         raise ValueError('No free local status port.')
-    cfg = make_config(Path('/run/credentials')/NAME, pair, peer, '127.0.0.1', api, peer is None)
+    cfg = make_config(ROOT, pair, peer, '127.0.0.1', api, peer is None)
     (ROOT/'pair.json').write_text(json.dumps(pair))
     (ROOT/'config.json').write_text(json.dumps(cfg, indent=2))
     return cfg
@@ -190,7 +192,7 @@ if ! command -v python3 >/dev/null; then
     apt-get update && apt-get install -y python3
 fi
 tar -xf input pair.json package.tar.gz
-tar -xzf package.tar.gz "core-$arch" manage.py zlmk-tunnel.service
+tar -xzf package.tar.gz "core-$arch" manage.py zlmk-link.service
 python3 manage.py receive "core-$arch"
 """
 
@@ -250,7 +252,7 @@ def wizard():
     iran = listener == (pair[0] == 'reverse')
     target = '' if iran else ask('Foreign target IP', '127.0.0.1')
     api = read_port('Local status port', '9090')
-    cfg = make_config(Path('/run/credentials')/NAME, pair, peer, target, api, listener)
+    cfg = make_config(ROOT, pair, peer, target, api, listener)
     print(cfg['mode'], cfg['direction'], cfg['transport'], 'TCP', pair[2], mappings(pair[3], port(pair[2])))
     print('Iran relay ports listen on all interfaces. Restrict access with your firewall.')
     if ask('Install? y/n', 'n') != 'y':
@@ -279,16 +281,54 @@ def check(cfg):
     if cfg['mode'] == 'iran':
         print('Tunnel round trip OK:', request(cfg, 'test')['round_trip_ms'], 'ms')
     else:
-        print('Local service running. Run sudo zlmk test on Iran for a round trip.')
+        print('Local service running. Run sudo zlmk-link test on Iran for a round trip.')
 
 
 def system(*args):
     subprocess.run(['systemctl', *args], check=True)
 
 
+def service_gid():
+    name = 'zlmk-link'
+    try:
+        user = pwd.getpwnam(name)
+    except KeyError:
+        subprocess.run(['useradd', '--system', '--user-group', '--no-create-home',
+                        '--home-dir', '/nonexistent', '--shell', '/usr/sbin/nologin', name], check=True)
+        user = pwd.getpwnam(name)
+    group = grp.getgrnam(name)
+    if (user.pw_uid == 0 or user.pw_gid != group.gr_gid or group.gr_gid == 0
+            or user.pw_shell != '/usr/sbin/nologin' or user.pw_dir != '/nonexistent'
+            or set(group.gr_mem) - {name}):
+        raise ValueError('Existing zlmk-link account is not a dedicated service account.')
+    return group.gr_gid
+
+
+def grant_service_access():
+    gid = service_gid()
+    for name in ('config.json', 'server.crt', 'server.key'):
+        path = ROOT/name
+        os.chown(path, -1, gid)
+        path.chmod(0o640)
+    os.chown(ROOT, -1, gid)
+    ROOT.chmod(0o710)
+
+
+def start_service():
+    system('daemon-reload')
+    try:
+        system('enable', '--now', NAME)
+    except subprocess.CalledProcessError:
+        subprocess.run(['systemctl', 'status', NAME, '--no-pager', '--full'], check=False)
+        if shutil.which('systemd-analyze'):
+            subprocess.run(['systemd-analyze', 'verify', str(UNIT)], check=False)
+        raise
+
+
 def install(core, remote=False):
-    if any(p.exists() or p.is_symlink() for p in (ROOT, CLI, BIN, UNIT)):
-        raise ValueError('Installation already exists. Run sudo zlmk to manage it.')
+    existing = [str(p) for p in (ROOT, CLI, BIN, UNIT) if p.exists() or p.is_symlink()]
+    if existing:
+        raise ValueError('Existing ZLMK Link files left untouched: ' + ', '.join(existing))
     quick = None if remote else select()
     ROOT.mkdir(mode=0o700)
     try:
@@ -299,13 +339,15 @@ def install(core, remote=False):
             cfg = automatic([direction, 'tlsnomux', carrier, spec, secrets.token_hex(32), certificate(ROOT)])
         else:
             cfg = wizard()
-        BIN.parent.mkdir(parents=True, exist_ok=True)
+        grant_service_access()
+        if not BIN.parent.exists():
+            BIN.parent.mkdir(parents=True)
+            BIN.parent.chmod(0o755)
         for src, dst, mode in [(core, BIN, 0o755), (__file__, CLI, 0o755),
                                (SRC/NAME, UNIT, 0o644)]:
             shutil.copyfile(src, dst)
             dst.chmod(mode)
-        system('daemon-reload')
-        system('enable', '--now', NAME)
+        start_service()
         for _ in range(30):
             try:
                 request(cfg, 'health')
@@ -313,7 +355,8 @@ def install(core, remote=False):
             except OSError:
                 time.sleep(.2)
         else:
-            raise ValueError('Startup failed. Check journalctl -u zlmk-tunnel')
+            subprocess.run(['journalctl', '-u', NAME, '-n', '15', '--no-pager'], check=False)
+            raise ValueError('Startup failed. Check journalctl -u zlmk-link')
         if quick:
             deploy(ip)
     except BaseException:
@@ -324,13 +367,13 @@ def install(core, remote=False):
         shutil.rmtree(ROOT)
         subprocess.run(['systemctl', 'daemon-reload'])
         raise
-    print('Installed. Manage with sudo zlmk')
+    print('Installed. Manage with sudo zlmk-link')
     if quick or remote:
         if cfg['mode'] == 'iran':
             try:
                 check(cfg)
             except (OSError, ValueError, http.client.HTTPException) as exc:
-                print(f'Tunnel not ready ({exc}). Check TCP {json.loads((ROOT/"pair.json").read_text())[2]} and run zlmk test on Iran.', file=sys.stderr)
+                print(f'Tunnel not ready ({exc}). Check TCP {json.loads((ROOT/"pair.json").read_text())[2]} and run zlmk-link test on Iran.', file=sys.stderr)
     elif 'listen_addr' in cfg:
         pairing()
 
@@ -370,5 +413,5 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, EOFError, ValueError, TypeError, subprocess.CalledProcessError, http.client.HTTPException) as e:
+    except (OSError, EOFError, ValueError, KeyError, TypeError, subprocess.CalledProcessError, http.client.HTTPException) as e:
         sys.exit(f'Error: {e}')

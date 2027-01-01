@@ -1,14 +1,13 @@
 [Unit]
-Description=ZLMK tunnel
+Description=ZLMK Link
 Wants=network-online.target
 After=network-online.target
 
 [Service]
-DynamicUser=yes
-LoadCredential=config.json:/etc/zlmk-tunnel/config.json
-LoadCredential=server.crt:/etc/zlmk-tunnel/server.crt
-LoadCredential=server.key:/etc/zlmk-tunnel/server.key
-ExecStart=/usr/local/bin/zlmk-tunnel -c %d/config.json
+Type=simple
+User=zlmk-link
+Group=zlmk-link
+ExecStart=/usr/local/bin/zlmk-link-core -c /etc/zlmk-link/config.json
 Restart=on-failure
 RestartSec=4
 LimitNOFILE=131072

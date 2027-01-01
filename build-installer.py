@@ -12,7 +12,7 @@ import tempfile
 root = Path(__file__).resolve().parent
 buf = io.BytesIO()
 with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=buf, mode='w') as package:
-    paths = [root / name for name in ('manage.py', 'selftest.py', 'zlmk-tunnel.service')]
+    paths = [root / name for name in ('manage.py', 'selftest.py', 'zlmk-link.service')]
     for arch in ('amd64', 'arm64'):
         binary = Path(tmp) / ('core-' + arch)
         subprocess.run(['go', 'build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w',
@@ -42,7 +42,7 @@ case ${1:-install} in
   install)
     if (( EUID != 0 )); then echo 'Run with sudo or as root.' >&2; exit 1; fi
     if [[ ! -d /run/systemd/system ]]; then echo 'systemd is required.' >&2; exit 1; fi
-    if [[ -x /usr/local/bin/zlmk ]]; then exec /usr/local/bin/zlmk </dev/tty; fi
+    if [[ -x /usr/local/bin/zlmk-link ]]; then exec /usr/local/bin/zlmk-link </dev/tty; fi
     ;;
   selftest) ;;
   *) echo 'Usage: bash zlmk.sh [install|selftest]' >&2; exit 2 ;;
@@ -75,7 +75,7 @@ if (( ${#missing[@]} )); then
   apt-get install -y --no-install-recommends ca-certificates "${missing[@]}" </dev/null
 fi
 stage="extracting $arch"
-tar -xzf "$work/package.tar.gz" -C "$work" "core-$arch" manage.py selftest.py zlmk-tunnel.service
+tar -xzf "$work/package.tar.gz" -C "$work" "core-$arch" manage.py selftest.py zlmk-link.service
 stage="${1:-install}"
 echo "[3/3] ZLMK $stage"
 if [[ ${1:-install} == install ]]; then

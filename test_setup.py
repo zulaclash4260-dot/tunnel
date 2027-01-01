@@ -40,7 +40,10 @@ class Setup(unittest.TestCase):
                     if args[0] != 'enable':
                         return
                     path = m.ROOT/'config.json'
-                    cfg = json.loads(path.read_text().replace('/run/credentials/'+m.NAME, str(m.ROOT)))
+                    cfg = json.loads(path.read_text())
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o640)
+                    if 'cert_file' in cfg:
+                        self.assertEqual(cfg['cert_file'], str(m.ROOT/'server.crt'))
                     cfg['relay_host'] = '127.0.0.1'
                     for key in ('listen_addr','remote_addr'):
                         if key in cfg:
@@ -63,7 +66,7 @@ class Setup(unittest.TestCase):
                     with paths('remote'), patch.dict(os.environ, SSH_CONNECTION='192.0.2.1 55555 192.0.2.2 22'):
                         m.install(folder/'core-amd64', remote=True)
 
-                with paths('local'), patch.object(m,'system',system), patch.object(subprocess,'run',ssh), \
+                with paths('local'), patch.object(m,'service_gid',return_value=os.getgid()), patch.object(m,'system',system), patch.object(subprocess,'run',ssh), \
                      patch.dict(os.environ, ZLMK_CARRIER=str(free_port()), ZLMK_PORTS=f'{free_port()}=36056/both'), \
                      patch('builtins.input',side_effect=[role,'192.0.2.2']) as prompt:
                     m.install(folder/'core-amd64')

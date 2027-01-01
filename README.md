@@ -7,7 +7,7 @@
 برای Ubuntu 22.04 به بعد یا Debian 12 به بعد با systemd، ابتدا روی سرور اول و سپس روی سرور دوم اجرا کنید.
 
 ```bash
-curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/refs/heads/main/zlmk.sh?v=3 | sudo bash
+curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/59b8d8339bfa9002f6ba605bcd82231f8367af51/zlmk.sh | sudo bash
 ```
 
 روی سرور با کاربر root می‌توانید به جای `sudo bash` از `bash` استفاده کنید. دستور به ترمینال تعاملی نیاز دارد. به Git نیازی نیست. فایل `zlmk.sh` برنامهٔ آماده برای Linux amd64 و arm64 را همراه دارد و قبل از استخراج، صحت آن را با SHA-256 بررسی می‌کند. این بررسی برای تشخیص خرابی دانلود است. اسکریپت با دسترسی ریشه اجرا می‌شود، پس فقط نسخهٔ مورد اعتماد را اجرا کنید. در Debian و Ubuntu وابستگی‌های نصب‌نشده با apt دریافت می‌شوند.
@@ -15,7 +15,7 @@ curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/
 برای تست محلی بدون نصب و بدون دسترسی root با Python 3، curl، tar و OpenSSL اجرا کنید.
 
 ```bash
-curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/refs/heads/main/zlmk.sh?v=3 | bash -s -- selftest
+curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/59b8d8339bfa9002f6ba605bcd82231f8367af51/zlmk.sh | bash -s -- selftest
 ```
 
 نیازی به نصب یا دانلود Go روی سرور نیست. اگر Python 3، OpenSSL، tar و gzip نصب باشند، پس از انتقال فایل به سرور، نصب آفلاین با `sudo bash zlmk.sh` و تست با `bash zlmk.sh selftest` انجام می‌شود. در صورت وجود نصب قبلی، اجرای دوبارهٔ اسکریپت منوی مدیریت را باز می‌کند.

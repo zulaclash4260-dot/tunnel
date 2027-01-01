@@ -99,17 +99,38 @@ def pairing():
     print(base64.urlsafe_b64encode(json.dumps(pair).encode()).decode())
 
 
+def choose(label, first, second):
+    options = {'1': first, '2': second, first: first, second: second}
+    while True:
+        value = ask(label, first).lower()
+        if value in options:
+            return options[value]
+        print(f'فقط 1 یا 2 را بزنید. Enter برای {first}')
+
+
+def read_port(label, default):
+    while True:
+        try:
+            return port(ask(label, default))
+        except ValueError as exc:
+            print(exc)
+
+
 def wizard():
-    side = ask('1) سرور اول (شنونده)   2) سرور دوم (اتصال به اول)', '1')
-    if side not in ('1', '2'):
-        raise ValueError('گزینه نامعتبر')
+    side = choose('1) سرور اول (شنونده)   2) سرور دوم (اتصال به اول)', '1', '2')
     listener = side == '1'
     peer = ''
     if listener:
-        direction = ask('reverse (اول ایران) / direct (اول خارج)', 'reverse')
-        transport = ask('tlsnomux / wssnomux', 'tlsnomux')
-        carrier = port(ask('پورت TCP تونل', '8445'))
-        spec = ask('پورت ایران=مقصد خارج، مثل 40001=10401/both,8080/tcp')
+        direction = choose('جهت اتصال  1) reverse (اول ایران)  2) direct (اول خارج)', 'reverse', 'direct')
+        transport = choose('نوع ارتباط  1) tlsnomux  2) wssnomux', 'tlsnomux', 'wssnomux')
+        carrier = read_port('پورت TCP ارتباط دو سرور، جدا از پورت سرویس', '8445')
+        while True:
+            spec = ask('ورودی ایران=مقصد خارج، مثل 40001=10401/both,8080/tcp')
+            try:
+                mappings(spec, carrier)
+                break
+            except ValueError as exc:
+                print(exc)
         pair = [direction, transport, carrier, spec, secrets.token_hex(32), certificate(ROOT)]
     else:
         raw = getpass.getpass('کد اتصال سرور اول > ').strip()
@@ -121,7 +142,7 @@ def wizard():
             (ROOT/name).touch()
     iran = listener == (pair[0] == 'reverse')
     target = '' if iran else ask('IP سرویس مقصد روی سرور خارج', '127.0.0.1')
-    api = port(ask('پورت محلی وضعیت', '9090'))
+    api = read_port('پورت محلی وضعیت', '9090')
     cfg = make_config(Path('/run/credentials')/NAME, pair, peer, target, api, listener)
     print(cfg['mode'], cfg['direction'], cfg['transport'], 'TCP', pair[2], mappings(pair[3], port(pair[2])))
     print('پورت‌های ورودی ایران روی تمام رابط‌ها باز می‌شوند. فایروال را محدود کنید.')

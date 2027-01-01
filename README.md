@@ -5,7 +5,7 @@
 Run once as root on the Iran server. Both machines need Linux amd64 or arm64, systemd (Ubuntu 22.04+ or Debian 12+), and direct IPv4 connectivity. Quick setup installs a persistent service on **both** machines. Use only servers you administer.
 
 ```bash
-curl -fL https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/8556ccf718ca6303c8b317fd55692ec800e49552/zlmk.sh -o /root/zlmk.sh && bash /root/zlmk.sh
+curl -fL https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/7513d5d0e1774e2e987df9ff3c67eb53fa352a97/zlmk.sh -o /root/zlmk.sh && bash /root/zlmk.sh
 ```
 
 1. Choose **1) Iran**.
@@ -30,11 +30,13 @@ Override ports before a fresh install if needed.
 ZLMK_SSH_PORT=22 ZLMK_CARRIER=8445 ZLMK_PORTS='30666=36056/both' bash /root/zlmk.sh
 ```
 
-Mappings use Iran port=foreign port with /tcp, /udp or /both. Separate multiple mappings with commas. For independent installation without SSH, choose **3) Manual** on both machines. Set up the listener first, then transfer the private pairing code to the connecting machine. Keep pairing codes and /etc/zlmk-tunnel private.
+Mappings use Iran port=foreign port with /tcp, /udp or /both. Separate multiple mappings with commas. For independent installation without SSH, choose **3) Manual** on both machines. Set up the listener first, then transfer the private pairing code to the connecting machine. Keep pairing codes and /etc/zlmk-link private.
 
 ## Management
 
-Run `zlmk` as root. Available commands are `test`, `status`, `logs`, `restart`, `stop`, `start`, `code` and `remove`. Run `zlmk test` on Iran for a tunnel round trip. Management and removal affect only the current host. Existing installs are never overwritten. If SSH fails, check both machines for partial installation before retrying.
+The current installer creates a dedicated non-login account and service named `zlmk-link`. It keeps older `zlmk-tunnel` installations untouched. Check that older services do not occupy the requested relay or tunnel ports. The service account remains after removal.
+
+Run `zlmk-link` as root. Available commands are `test`, `status`, `logs`, `restart`, `stop`, `start`, `code` and `remove`. Run `zlmk-link test` on Iran for a tunnel round trip. Management and removal affect only the current host. Existing installs are never overwritten. If SSH fails, check both machines for partial installation before retrying.
 
 ## Verification and builds
 

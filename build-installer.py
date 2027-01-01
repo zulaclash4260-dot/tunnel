@@ -3,17 +3,41 @@ import base64
 import hashlib
 from pathlib import Path
 import subprocess
-import textwrap
+import gzip
+import io
+import os
+import tarfile
+import tempfile
 
 root = Path(__file__).resolve().parent
-archive = subprocess.check_output([
-    "git", "archive", "--format=tar.gz", "HEAD", "cmd", "internal", "go.mod",
-    "install.sh", "manage.py", "selftest.py", "zlmk-tunnel.service"
-], cwd=root)
-payload = textwrap.fill(base64.b64encode(archive).decode(), 76)
+buf = io.BytesIO()
+with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=buf, mode='w') as package:
+    paths = [root / name for name in ('manage.py', 'selftest.py', 'zlmk-tunnel.service')]
+    for arch in ('amd64', 'arm64'):
+        binary = Path(tmp) / ('core-' + arch)
+        subprocess.run(['go', 'build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w',
+                        '-o', binary, './cmd/zlmk-tunnel'], cwd=root, check=True,
+                       env=dict(os.environ, GOOS='linux', GOARCH=arch, CGO_ENABLED='0'))
+        paths.append(binary)
+    for path in paths:
+        info = tarfile.TarInfo(path.name)
+        info.size = path.stat().st_size
+        info.mode = 0o700 if path.name.startswith('core-') else 0o600
+        with path.open('rb') as src:
+            package.addfile(info, src)
+archive = gzip.compress(buf.getvalue(), compresslevel=6, mtime=0)
+payload = base64.encodebytes(archive).decode().rstrip()
 script = r"""#!/usr/bin/env bash
 set -euo pipefail
 umask 077
+stage="platform"
+trap 'echo "ZLMK failed at: $stage" >&2' ERR
+case "$(uname -sm)" in
+  "Linux x86_64") arch=amd64 ;;
+  "Linux aarch64"|"Linux arm64") arch=arm64 ;;
+  *) echo "Unsupported platform: $(uname -sm)" >&2; exit 1 ;;
+esac
+echo "[1/3] ZLMK Linux $arch | bundled binary"
 case ${1:-install} in
   install)
     if (( EUID != 0 )); then echo 'Run with sudo or as root.' >&2; exit 1; fi
@@ -23,17 +47,20 @@ case ${1:-install} in
   selftest) ;;
   *) echo 'Usage: bash zlmk.sh [install|selftest]' >&2; exit 2 ;;
 esac
+stage="archive verification"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-base64 -d > "$work/source.tar.gz" <<'ZLMK_SOURCE'
+base64 -d > "$work/package.tar.gz" <<'ZLMK_SOURCE'
 @PAYLOAD@
 ZLMK_SOURCE
-echo "@SHA@  $work/source.tar.gz" | sha256sum --check --status || {
+echo "@SHA@  $work/package.tar.gz" | sha256sum --check --status || {
   echo 'Incomplete or damaged installer.' >&2
   exit 1
 }
+stage="system dependencies"
+echo "[2/3] Checking packages"
 missing=()
-for name in openssl python3 curl tar; do
+for name in openssl python3 tar gzip; do
   command -v "$name" >/dev/null || missing+=("$name")
 done
 if (( ${#missing[@]} )); then
@@ -44,11 +71,14 @@ if (( ${#missing[@]} )); then
   apt-get update </dev/null
   apt-get install -y --no-install-recommends ca-certificates "${missing[@]}" </dev/null
 fi
-tar -xzf "$work/source.tar.gz" -C "$work"
+stage="extracting $arch"
+tar -xzf "$work/package.tar.gz" -C "$work" "core-$arch" manage.py selftest.py zlmk-tunnel.service
+stage="${1:-install}"
+echo "[3/3] ZLMK $stage"
 if [[ ${1:-install} == install ]]; then
-  bash "$work/install.sh" install </dev/tty
+  python3 "$work/manage.py" install "$work/core-$arch" </dev/tty
 else
-  bash "$work/install.sh" selftest
+  python3 "$work/selftest.py" "$work/core-$arch"
 fi
 """
 out = root / "zlmk.sh"

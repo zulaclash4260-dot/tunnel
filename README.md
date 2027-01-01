@@ -7,11 +7,15 @@
 برای Ubuntu 22.04 به بعد یا Debian 12 به بعد با systemd، ابتدا روی سرور اول و سپس روی سرور دوم اجرا کنید.
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y git curl ca-certificates openssl python3
-git clone https://github.com/zulaclash4260-dot/tunnel.git
-cd tunnel
-sudo bash install.sh
+curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/main/zlmk.sh | sudo bash
+```
+
+روی سرور با کاربر root می‌توانید به جای `sudo bash` از `bash` استفاده کنید. دستور به ترمینال تعاملی نیاز دارد. به Git نیازی نیست. فایل `zlmk.sh` سورس فشرده را همراه دارد و قبل از استخراج، صحت آن را با SHA-256 بررسی می‌کند. این بررسی برای تشخیص خرابی دانلود است. اسکریپت با دسترسی ریشه اجرا می‌شود، پس فقط نسخهٔ مورد اعتماد را اجرا کنید. در Debian و Ubuntu وابستگی‌های نصب‌نشده با apt دریافت می‌شوند.
+
+برای تست محلی بدون نصب و بدون دسترسی root با Python 3، curl، tar و OpenSSL اجرا کنید.
+
+```bash
+curl -fsSL --retry 3 https://raw.githubusercontent.com/zulaclash4260-dot/tunnel/main/zlmk.sh | bash -s -- selftest
 ```
 
 اگر Go نسخهٔ 1.23 یا بالاتر روی سیستم نباشد، اسکریپت در لینوکس amd64 و arm64 ابزار ساخت را از go.dev دریافت و SHA-256 آن را بررسی می‌کند. اولین ساخت ممکن است چند دقیقه طول بکشد. در صورت وجود نصب قبلی، اجرای دوبارهٔ اسکریپت منوی مدیریت را باز می‌کند.
@@ -55,3 +59,5 @@ bash install.sh selftest
 ```
 
 تست دو پردازش محلی موقت را اجرا می‌کند و عبور واقعی TCP و UDP و پاسخ تست تونل را در هر دو جهت بررسی می‌کند. این تست به تنظیمات نصب‌شده دست نمی‌زند. فایل‌های پوشهٔ configs نمونه‌های خام هسته هستند. برای نصب از منوی بالا استفاده کنید تا کلیدها و محدودیت پورت مقصد ساخته شوند.
+
+برای ساخت مجدد فایل تک‌دستوری پس از ثبت تغییرات کد در Git، از `python3 build-installer.py` استفاده کنید. این فرمان نسخهٔ ثبت‌شده در HEAD را بسته‌بندی می‌کند.

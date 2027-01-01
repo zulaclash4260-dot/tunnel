@@ -63,6 +63,9 @@ missing=()
 for name in openssl python3 tar gzip; do
   command -v "$name" >/dev/null || missing+=("$name")
 done
+if [[ ${1:-install} == install ]] && ! command -v ssh >/dev/null; then
+  missing+=(openssh-client)
+fi
 if (( ${#missing[@]} )); then
   if [[ ${1:-install} != install ]] || ! command -v apt-get >/dev/null; then
     echo "Missing packages: ${missing[*]}" >&2

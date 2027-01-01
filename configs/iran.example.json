@@ -1,0 +1,22 @@
+{
+  "mode": "iran",
+  "direction": "reverse",
+  "transport": "wssnomux",
+  "listen_addr": "0.0.0.0:8445",
+  "token": "REPLACE_WITH_64_HEX_SHARED_SECRET",
+  "sni": "eu1.example.com",
+  "ws_path": "/cdn-edge-sync",
+  "pad": true,
+  "pool_max_idle": 96,
+  "keepalive_sec": 10,
+  "idle_max_age_sec": 120,
+  "udp_stale_drop_ms": 500,
+  "ports": [
+    "40001=10401",
+    "40002=10402",
+    "40003=10403/both"
+  ],
+  "api_listen": "127.0.0.1:9090",
+  "api_token": "REPLACE_WITH_READONLY_API_TOKEN",
+  "pmtu_check_peer": "FOREIGN_SERVER_IP"
+}

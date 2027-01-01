@@ -1,0 +1,6 @@
+__pycache__/
+*.key
+*.crt
+pair.json
+config.json
+/zlmk-tunnel

@@ -1,0 +1,18 @@
+{
+  "mode": "foreign",
+  "direction": "reverse",
+  "transport": "wssnomux",
+  "remote_addr": "IRAN_SERVER_IP:8445",
+  "token": "REPLACE_WITH_64_HEX_SHARED_SECRET",
+  "sni": "eu1.example.com",
+  "ws_path": "/cdn-edge-sync",
+  "tls_fragment": false,
+  "frag_min": 10,
+  "frag_max": 24,
+  "pad": true,
+  "pool_min_idle": 32,
+  "udp_stale_drop_ms": 500,
+  "target_host": "127.0.0.1",
+  "api_listen": "127.0.0.1:9090",
+  "api_token": "REPLACE_WITH_READONLY_API_TOKEN"
+}

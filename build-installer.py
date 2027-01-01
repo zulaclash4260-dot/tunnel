@@ -18,8 +18,7 @@ case ${1:-install} in
   install)
     if (( EUID != 0 )); then echo 'Run with sudo or as root.' >&2; exit 1; fi
     if [[ ! -d /run/systemd/system ]]; then echo 'systemd is required.' >&2; exit 1; fi
-    exec </dev/tty
-    if [[ -x /usr/local/bin/zlmk ]]; then exec /usr/local/bin/zlmk; fi
+    if [[ -x /usr/local/bin/zlmk ]]; then exec /usr/local/bin/zlmk </dev/tty; fi
     ;;
   selftest) ;;
   *) echo 'Usage: bash zlmk.sh [install|selftest]' >&2; exit 2 ;;
@@ -42,11 +41,15 @@ if (( ${#missing[@]} )); then
     echo "Missing packages: ${missing[*]}" >&2
     exit 1
   fi
-  apt-get update
-  apt-get install -y --no-install-recommends ca-certificates "${missing[@]}"
+  apt-get update </dev/null
+  apt-get install -y --no-install-recommends ca-certificates "${missing[@]}" </dev/null
 fi
 tar -xzf "$work/source.tar.gz" -C "$work"
-bash "$work/install.sh" "${1:-install}"
+if [[ ${1:-install} == install ]]; then
+  bash "$work/install.sh" install </dev/tty
+else
+  bash "$work/install.sh" selftest
+fi
 """
 out = root / "zlmk.sh"
 out.write_text(script.replace("@PAYLOAD@", payload).replace("@SHA@", hashlib.sha256(archive).hexdigest()))
